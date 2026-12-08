@@ -13,6 +13,8 @@ import sqlite3
 import time
 from pathlib import Path
 
+import thingspeak
+
 BASE = Path(__file__).resolve().parent
 HOST = os.environ.get("MQTT_HOST", "localhost")
 PORT = int(os.environ.get("MQTT_PORT", "1883"))
@@ -25,6 +27,7 @@ TOPIC_DATOS = "tostadora/+/datos"
 TOPIC_ESTADO = "tostadora/+/estado"
 
 log = logging.getLogger("subscriber")
+SUBIDA = None   # subida opcional a ThingSpeak (se activa en main si hay clave)
 
 
 class TramaInvalida(ValueError):
@@ -132,6 +135,8 @@ def procesar_mensaje(conn, topic: str, payload: bytes):
             d = validar(payload, nodo)
             if guardar(conn, d):
                 log.info("guardado %s seq=%d temp=%.1f", nodo, d["seq"], d["temp_c"])
+                if SUBIDA:
+                    SUBIDA.ofrecer(d)
             else:
                 log.info("duplicado ignorado %s seq=%d", nodo, d["seq"])
         elif tipo == "estado":
@@ -148,6 +153,13 @@ def main():
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     conn = abrir_bd()
+
+    global SUBIDA
+    SUBIDA = thingspeak.desde_entorno()
+    if SUBIDA:
+        SUBIDA.iniciar()
+    else:
+        log.info("ThingSpeak desactivado (no hay THINGSPEAK_API_KEY)")
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=CLIENT_ID, clean_session=False)
     client.username_pw_set(USER, PASS)

@@ -216,3 +216,4 @@ if __name__ == "__main__":
     if OLED_ENABLED:
         threading.Thread(target=actualizar_oled, daemon=True).start()
     app.run(host="0.0.0.0", port=5000, debug=False, use_reloader=False)
+
