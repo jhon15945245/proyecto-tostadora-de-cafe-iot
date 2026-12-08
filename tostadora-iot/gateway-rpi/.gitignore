@@ -1,0 +1,10 @@
+# Secretos y datos: NUNCA al repositorio
+*.env
+tostadora-gateway.env
+*.db
+*.db-wal
+*.db-shm
+respaldos/
+venv/
+__pycache__/
+mosquitto/passwd

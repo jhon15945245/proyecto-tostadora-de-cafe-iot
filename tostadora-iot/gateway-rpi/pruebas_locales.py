@@ -73,7 +73,7 @@ class Gateway(unittest.TestCase):
             sub.procesar_mensaje(self.conn, "tostadora/tostadora-01/datos", trama(s))
         cli = web.app.test_client()
         self.assertEqual(cli.get("/").status_code, 200)
-        self.assertIn(b"tostadora-01", cli.get("/").data)
+        self.assertIn(b"/api/datos", cli.get("/").data)
         self.assertEqual(len(cli.get("/api/ultimo").json), 1)
         self.assertEqual(cli.get("/api/ultimo").json[0]["seq"], 3)
         self.assertEqual(len(cli.get("/api/rango?device_id=tostadora-01").json), 3)
@@ -81,6 +81,66 @@ class Gateway(unittest.TestCase):
         self.assertEqual(cli.get("/api/por_hora?device_id=tostadora-01").json[0]["n"], 3)
         csv_txt = cli.get("/exportar.csv?device_id=tostadora-01").data.decode()
         self.assertEqual(len(csv_txt.strip().splitlines()), 4)
+
+    # ---------- W1: API /api/datos ----------
+    def test_api_datos_incremental(self):
+        for s in range(1, 6):
+            sub.procesar_mensaje(self.conn, "tostadora/tostadora-01/datos", trama(s))
+        cli = web.app.test_client()
+        r = cli.get("/api/datos").json                       # carga inicial: lo mas reciente, en orden
+        self.assertTrue(r["ok"])
+        self.assertEqual([i["seq"] for i in r["items"]], [1, 2, 3, 4, 5])
+        self.assertEqual((r["total"], r["pendientes"], r["ultimo_id"]), (5, 5, 5))
+        r = cli.get("/api/datos?desde_id=3").json            # solo lo nuevo
+        self.assertEqual([i["seq"] for i in r["items"]], [4, 5])
+        self.assertEqual(cli.get("/api/datos?desde_id=5").json["items"], [])
+        self.assertEqual(len(cli.get("/api/datos?limit=2").json["items"]), 2)
+        self.assertEqual(cli.get("/api/datos?desde_id=abc").status_code, 400)
+
+    def test_api_datos_base_vacia(self):
+        r = web.app.test_client().get("/api/datos")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.json["items"], r.json["total"], r.json["pendientes"]), ([], 0, 0))
+
+    def test_api_datos_base_ausente_no_se_cae(self):
+        ruta = web.DB_PATH
+        web.DB_PATH = os.path.join(_tmp, "no_existe", "x.db")
+        try:
+            cli = web.app.test_client()
+            r = cli.get("/api/datos")
+            self.assertEqual((r.status_code, r.json["error"]), (503, "base_no_disponible"))
+            self.assertEqual(cli.get("/").status_code, 200)   # la pagina sigue cargando
+        finally:
+            web.DB_PATH = ruta
+
+    def test_conexion_web_es_de_solo_lectura(self):
+        import sqlite3
+        ro = web.bd()
+        with self.assertRaises(sqlite3.OperationalError):
+            ro.execute("DELETE FROM lecturas")
+
+    # ---------- P1: cola persistente (migracion) ----------
+    def test_columna_ts_enviado_y_migracion(self):
+        import sqlite3
+        ruta = os.path.join(_tmp, "vieja.db")
+        if os.path.exists(ruta):
+            os.remove(ruta)
+        viejo = sqlite3.connect(ruta)
+        viejo.executescript("""CREATE TABLE lecturas (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL,
+            seq INTEGER NOT NULL, ts_origen INTEGER NOT NULL, ts_recepcion INTEGER NOT NULL, t_s INTEGER,
+            temp_c REAL NOT NULL, setpoint_c REAL, heat_pct INTEGER, estado INTEGER, prox INTEGER, fan_rpm INTEGER,
+            perfil TEXT, UNIQUE (device_id, seq));
+            INSERT INTO lecturas (device_id, seq, ts_origen, ts_recepcion, temp_c) VALUES ('d', 1, 100, 100, 20.0);""")
+        viejo.commit(); viejo.close()
+        nueva = sub.abrir_bd(ruta)                           # migra sin perder datos
+        self.assertEqual(nueva.execute("SELECT seq, ts_enviado FROM lecturas").fetchall(), [(1, 0)])  # historial: omitido
+        sub.abrir_bd(ruta).close()                           # idempotente
+        nueva.execute("INSERT INTO lecturas (device_id, seq, ts_origen, ts_recepcion, temp_c) VALUES ('d', 2, 101, 101, 21.0)")
+        self.assertIsNone(nueva.execute("SELECT ts_enviado FROM lecturas WHERE seq = 2").fetchone()[0])  # nueva: pendiente
+
+    def test_lecturas_nuevas_quedan_pendientes(self):
+        sub.procesar_mensaje(self.conn, "tostadora/tostadora-01/datos", trama(1))
+        self.assertIsNone(self.conn.execute("SELECT ts_enviado FROM lecturas").fetchone()[0])
 
 
 if __name__ == "__main__":

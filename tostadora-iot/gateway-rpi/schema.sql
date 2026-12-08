@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS lecturas (
     prox          INTEGER CHECK (prox IN (0, 1)),
     fan_rpm       INTEGER,
     perfil        TEXT,
+    ts_enviado    INTEGER,                     -- cola de ThingSpeak: NULL pendiente, >0 confirmado, 0 omitido, -1 rechazado
     UNIQUE (device_id, seq)                    -- idempotencia ante duplicados de QoS 1
 );
 
@@ -25,3 +26,14 @@ CREATE TABLE IF NOT EXISTS nodos (
     estado     TEXT    NOT NULL,               -- online / offline (LWT)
     last_seen  INTEGER NOT NULL                -- epoch UTC
 );
+
+-- Estado del publicador a ThingSpeak (lo escribe thingspeak_worker.py, lo muestra la pagina).
+CREATE TABLE IF NOT EXISTS sync_estado (
+    id           INTEGER PRIMARY KEY CHECK (id = 1),
+    estado       TEXT    NOT NULL,             -- sin_configurar / al_dia / publicando / reintentando / limite / clave_invalida
+    detalle      TEXT,
+    ultimo_ok    INTEGER,                      -- epoch UTC de la ultima publicacion confirmada
+    actualizado  INTEGER NOT NULL
+);
+-- El indice parcial de pendientes (idx_lecturas_pend) lo crea gwdb.abrir_escritura()
+-- despues de la migracion, porque en bases antiguas la columna ts_enviado aun no existe.

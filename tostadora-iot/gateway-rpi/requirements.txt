@@ -1,0 +1,5 @@
+# Dependencias del gateway (se instalan en el venv: venv/bin/pip install -r requirements.txt)
+paho-mqtt>=2.0
+flask>=2.3
+# Opcional: pantalla OLED de la Raspberry (si no se instala, la OLED queda desactivada)
+luma.oled>=3.8

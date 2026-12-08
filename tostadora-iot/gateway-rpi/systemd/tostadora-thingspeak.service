@@ -1,0 +1,16 @@
+[Unit]
+Description=Publicador SQLite -> ThingSpeak (tostadora)
+After=network-online.target tostadora-subscriber.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+WorkingDirectory=__DIR__
+EnvironmentFile=/etc/tostadora-gateway.env
+ExecStart=__DIR__/venv/bin/python __DIR__/thingspeak_worker.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

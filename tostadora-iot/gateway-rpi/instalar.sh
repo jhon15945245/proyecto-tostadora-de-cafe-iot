@@ -13,7 +13,7 @@ apt-get install -y mosquitto mosquitto-clients python3-venv sqlite3
 
 echo "== 2/6 Archivos y entorno Python =="
 mkdir -p "$DESTINO"
-cp "$ORIGEN"/{subscriber.py,app.py,schema.sql,respaldo.sh} "$DESTINO"/
+cp "$ORIGEN"/{subscriber.py,app.py,gwdb.py,thingspeak_worker.py,schema.sql,respaldo.sh,requirements.txt} "$DESTINO"/
 chmod +x "$DESTINO/respaldo.sh"
 [ -d "$DESTINO/venv" ] || python3 -m venv "$DESTINO/venv"
 "$DESTINO/venv/bin/pip" install --quiet paho-mqtt flask
@@ -47,11 +47,11 @@ chown root:"$USUARIO" /etc/tostadora-gateway.env
 chmod 640 /etc/tostadora-gateway.env
 
 echo "== 5/6 Servicios systemd =="
-for s in tostadora-subscriber tostadora-web; do
+for s in tostadora-subscriber tostadora-web tostadora-thingspeak; do
   sed -e "s|__USUARIO__|$USUARIO|g" -e "s|__DIR__|$DESTINO|g" "$ORIGEN/systemd/$s.service" > "/etc/systemd/system/$s.service"
 done
 systemctl daemon-reload
-systemctl enable --now tostadora-subscriber tostadora-web
+systemctl enable --now tostadora-subscriber tostadora-web tostadora-thingspeak
 
 echo "== 6/6 Respaldo diario y hora (NTP) =="
 echo "0 3 * * * $USUARIO DB_PATH=$DESTINO/tostadora.db $DESTINO/respaldo.sh" > /etc/cron.d/tostadora-respaldo
@@ -60,6 +60,7 @@ timedatectl set-ntp true || true
 
 echo
 echo "Listo. Comprueba con:"
-echo "  systemctl status mosquitto tostadora-subscriber tostadora-web"
+echo "  systemctl status mosquitto tostadora-subscriber tostadora-web tostadora-thingspeak"
+echo "  ThingSpeak: sudo ./configurar_thingspeak.sh   (pide el ID del canal y la Write API Key)"
 echo "  Pagina web:  http://$(hostname -I | awk '{print $1}'):5000"
 echo "IP de esta Raspberry (va en MQTT_BROKER_URL del ESP32): $(hostname -I | awk '{print $1}')"

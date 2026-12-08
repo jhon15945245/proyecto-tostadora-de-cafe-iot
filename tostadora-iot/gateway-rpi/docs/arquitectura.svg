@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" font-family="system-ui, Arial, sans-serif" font-size="14">
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+<rect width="960" height="430" fill="#ffffff"/>
+<text x="20" y="28" font-size="18" font-weight="700" fill="#0f172a">Arquitectura del sistema - Tostadora IoT</text>
+<g stroke="#334155" stroke-width="1.5" fill="#f1f5f9">
+<rect x="20" y="70" width="190" height="150" rx="8"/><rect x="270" y="70" width="170" height="70" rx="8"/>
+<rect x="270" y="170" width="170" height="70" rx="8"/><rect x="500" y="120" width="150" height="80" rx="8" fill="#e2e8f0"/>
+<rect x="710" y="70" width="230" height="70" rx="8"/><rect x="710" y="170" width="230" height="70" rx="8"/>
+<rect x="480" y="290" width="190" height="70" rx="8"/><rect x="710" y="290" width="230" height="70" rx="8" fill="#fff7ed"/>
+</g>
+<g fill="#0f172a">
+<text x="115" y="94" text-anchor="middle" font-weight="700">ESP32 (nodo)</text>
+<text x="34" y="122">Sensor + RTC DS3231 (ts UTC)</text><text x="34" y="144">seq monotonico (NVS)</text>
+<text x="34" y="166">microSD: CSV con seq y ts</text><text x="34" y="188">Cola store-and-forward</text><text x="34" y="210">MQTT QoS 1 + LWT</text>
+<text x="355" y="98" text-anchor="middle" font-weight="700">Mosquitto</text><text x="355" y="120" text-anchor="middle" font-size="12">usuarios + ACL + persistencia</text>
+<text x="355" y="198" text-anchor="middle" font-weight="700">subscriber.py</text><text x="355" y="220" text-anchor="middle" font-size="12">valida + INSERT OR IGNORE</text>
+<text x="575" y="150" text-anchor="middle" font-weight="700">SQLite (WAL)</text><text x="575" y="172" text-anchor="middle" font-size="12">lecturas + cola ts_enviado</text><text x="575" y="188" text-anchor="middle" font-size="12">UNIQUE(device_id, seq)</text>
+<text x="825" y="98" text-anchor="middle" font-weight="700">app.py (Flask, solo lectura)</text><text x="825" y="120" text-anchor="middle" font-size="12">/api/datos?desde_id=N  cada 5 s</text>
+<text x="825" y="198" text-anchor="middle" font-weight="700">Navegador en la LAN</text><text x="825" y="220" text-anchor="middle" font-size="12">tabla + grafica + pendientes</text>
+<text x="575" y="318" text-anchor="middle" font-weight="700">thingspeak_worker.py</text><text x="575" y="340" text-anchor="middle" font-size="12">proceso aparte, lotes de 960</text>
+<text x="825" y="318" text-anchor="middle" font-weight="700">ThingSpeak (nube)</text><text x="825" y="340" text-anchor="middle" font-size="12">bulk_update.json (HTTPS)</text>
+</g>
+<g stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#f)">
+<path d="M210 105H268"/><path d="M355 140V168"/><path d="M440 205H498"/><path d="M650 160L708 105"/><path d="M825 140V168"/>
+<path d="M575 200V288"/><path d="M670 325H708"/>
+</g>
+<g fill="#475569" font-size="12"><text x="214" y="98">MQTT</text><text x="364" y="158">tramas</text><text x="446" y="198">INSERT</text>
+<text x="590" y="250">pendientes (ts_enviado NULL)</text><text x="674" y="318">HTTPS</text><text x="664" y="140">lee</text></g>
+<text x="20" y="400" fill="#475569" font-size="13">Sin Internet: ESP32 -> Mosquitto -> SQLite -> pagina siguen completos; solo se acumulan pendientes para ThingSpeak.</text>
+<text x="20" y="420" fill="#475569" font-size="13">Sin red o con la Raspberry apagada: el ESP32 conserva todo en la microSD y reenvia en orden al volver.</text>
+</svg>
