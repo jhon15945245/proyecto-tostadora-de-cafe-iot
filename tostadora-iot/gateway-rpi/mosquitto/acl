@@ -1,0 +1,7 @@
+# El ESP32 solo puede PUBLICAR en sus topics; el gateway solo LEE.
+user esp32
+topic write tostadora/+/datos
+topic write tostadora/+/estado
+
+user gateway
+topic read tostadora/#
