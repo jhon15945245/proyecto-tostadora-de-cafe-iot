@@ -1,0 +1,132 @@
+menu "Tostadora - Tambor"
+
+    choice DRUM_OUTPUT
+        prompt "Motor del tambor"
+        default DRUM_OUT_AC_RELAY_ACTIVE_LOW
+
+        config DRUM_OUT_NONE
+            bool "Sin motor (el tambor no se mueve ni se vigila)"
+
+        config DRUM_OUT_L298N
+            bool "Motor DC (TT) con L298N, un solo sentido (ENA = PWM, IN1 = sentido, IN2 a GND)"
+
+        config DRUM_OUT_AC_RELAY_ACTIVE_LOW
+            bool "Motor AC sincrono (TY-50B, 110 V) con rele ACTIVO EN BAJO (canal 3 del modulo)"
+            help
+                Velocidad fija (60 rpm a 60 Hz), solo se enciende y se apaga.
+                Rele en GPIO33, contacto NO del canal 3. NO usa el L298N.
+
+        config DRUM_OUT_AC_RELAY_ACTIVE_HIGH
+            bool "Motor AC sincrono (TY-50B, 110 V) con rele ACTIVO EN ALTO"
+            help
+                Pon una resistencia de 10 kohm de GPIO33 a GND para que el rele
+                quede apagado mientras la placa arranca.
+    endchoice
+
+    # Simbolo interno: verdadero con cualquiera de las dos opciones de motor AC.
+    config DRUM_AC
+        bool
+        default y if DRUM_OUT_AC_RELAY_ACTIVE_LOW || DRUM_OUT_AC_RELAY_ACTIVE_HIGH
+
+    choice DRUM_SENSE_MODE
+        prompt "Sensor de giro del tambor (GPIO35)"
+        default DRUM_SENSE_NONE
+        depends on DRUM_AC
+
+        config DRUM_SENSE_NONE
+            bool "No se usa: solo se confia en la orden de girar (MENOS SEGURO)"
+            help
+                El programa sabe que ORDENO girar, no que el tambor gira. Si el motor se
+                traba o se suelta el acople, la resistencia seguiria encendida.
+                El fusible termico es el respaldo. Revisa el giro a mano con la tecla 'm'
+                antes de cada tueste.
+
+        config DRUM_SENSE_PULSES
+            bool "Sensor Hall o reed con iman: se comprueba que el tambor gira"
+            help
+                Un pulso por vuelta en GPIO35 (con 10 kohm a 3V3: ese pin no tiene
+                pull-up interno). Sensor e iman en el lado FRIO del eje.
+    endchoice
+
+    # Simbolo interno: verdadero cuando el giro se comprueba con sensor.
+    config DRUM_VERIFIED
+        bool
+        default y if DRUM_SENSE_PULSES
+
+    config DRUM_SPINUP_MS
+        int "Tiempo que se le da al motor AC para arrancar (ms)"
+        range 500 10000
+        default 3000
+        depends on DRUM_AC
+        help
+            Mientras no pase este tiempo desde la orden de girar, el calentador no enciende.
+            Con sensor, debe alcanzar para ver al menos 2 pulsos.
+
+    config DRUM_SENSE_PPR
+        int "Pulsos por vuelta del sensor (imanes en el eje)"
+        range 1 4
+        default 1
+        depends on DRUM_SENSE_PULSES
+
+    config DRUM_MIN_RPM
+        int "Velocidad minima para considerar que gira (rpm)"
+        range 5 200
+        default 40
+        depends on DRUM_SENSE_PULSES
+        help
+            El TY-50B da 60 rpm a 60 Hz y 50 rpm a 50 Hz. Si el sensor esta en un eje
+            con reduccion respecto al motor, ajusta estos limites.
+
+    config DRUM_MAX_RPM
+        int "Velocidad maxima creible (rpm): por encima se considera RUIDO, no giro"
+        range 20 500
+        default 90
+        depends on DRUM_SENSE_PULSES
+
+    config DRUM_STALL_CUT_S
+        int "Falla 'Tambor sin giro': tras cuantos segundos se corta el motor trabado (s)"
+        range 3 120
+        default 10
+        depends on DRUM_VERIFIED
+        help
+            En cualquier otra falla el tambor sigue girando para enfriar. Si la falla es
+            que el tambor NO gira, forzar un motor trabado no enfria nada: se corta el rele.
+            El ventilador sigue y la alarma sigue sonando.
+
+    config DRUM_SPEED_PCT
+        int "Velocidad de trabajo del tambor (% de PWM)"
+        range 20 100
+        default 60
+        depends on !DRUM_AC
+        help
+            Es el ciclo de trabajo del PWM, no las rpm. Con el L298N se pierden ~2 V,
+            asi que a baja velocidad el motor puede no vencer la friccion.
+            Ajustalo con la tecla 'm' del monitor (prueba del tambor).
+
+    config DRUM_KICK_PCT
+        int "Potencia del pulso de arranque (%)"
+        range 50 100
+        default 100
+        depends on !DRUM_AC
+
+    config DRUM_KICK_MS
+        int "Duracion del pulso de arranque (ms)"
+        range 50 1500
+        default 300
+        depends on !DRUM_AC
+        help
+            Un motor TT necesita un empujon para vencer la friccion estatica con granos.
+
+    config DRUM_RAMP_MS
+        int "Tiempo de la rampa suave desde el pulso hasta la velocidad de trabajo (ms)"
+        range 50 5000
+        default 600
+        depends on !DRUM_AC
+
+    config DRUM_PWM_HZ
+        int "Frecuencia del PWM (Hz)"
+        range 500 20000
+        default 2000
+        depends on !DRUM_AC
+
+endmenu
