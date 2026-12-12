@@ -1,3 +1,0 @@
-## En ESP-IDF v6 el cliente MQTT se descarga del registro de componentes.
-dependencies:
-  espressif/mqtt: "*"
